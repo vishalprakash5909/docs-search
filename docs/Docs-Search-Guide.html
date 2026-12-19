@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Docs Search: Guide</title><style>
+@page { size: A4; margin: 16mm 14mm; }
+*{box-sizing:border-box}
+body{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;color:#1c2330;font-size:10.2pt;line-height:1.5;margin:0}
+h1{font-size:23pt;color:#12399b;margin:0 0 4px}
+h2{font-size:13.5pt;color:#12399b;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #dfe6f5;page-break-after:avoid}
+p{margin:6px 0} .sub{color:#6b7587;font-size:9.5pt;margin-bottom:10px}
+.goal{background:#eef3fc;border-left:4px solid #12399b;padding:9px 12px;margin:10px 0}
+.warn{background:#fff6e5;border-left:4px solid #d98a00;padding:9px 12px;margin:10px 0}
+ul,ol{margin:6px 0 6px 18px;padding:0} li{margin:3px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:9.3pt} tr{page-break-inside:avoid}
+th{background:#f3f6fb;text-align:left} th,td{border:1px solid #dfe6f5;padding:5px 8px;vertical-align:top}
+code{font-family:Menlo,monospace;font-size:8.7pt;background:#f3f5f9;padding:0 3px;border-radius:3px}
+</style></head><body>
+<h1>Docs Search: guide</h1>
+<div class="sub">App 8327 docs-search, phase 1 built 2026-12-19. Plan: apps/8304-family-docs/docs/Medical-Search-Plan.pdf.</div>
+<div class="goal">Search the Family Docs archive by meaning. "thyroid" finds the TSH reports, "sugar test" finds HbA1c, even when those words are not on the page. It finds and ranks records only. It never reads them for you and gives no medical advice.</div>
+
+<h2>1. What exists now (phase 1)</h2>
+<table><tr><th>Piece</th><th>Where</th><th>State</th></tr>
+<tr><td>Model (Google EmbeddingGemma for Biomedicine, text path)</td><td><code>/Volumes/Expansion/models/embeddinggemma-biomed</code> (1.4 GB, not in git)</td><td>Downloaded with your Hugging Face access, loads and embeds</td></tr>
+<tr><td>Search service</td><td><code>/Volumes/Expansion/apps/8327-docs-search</code>, 127.0.0.1:8327</td><td>Built and tested, <b>not running</b> as a service yet</td></tr>
+<tr><td>Index</td><td><code>/Volumes/Expansion/databases/family-docs-search/index.sqlite</code></td><td>Empty: the archive has 0 documents</td></tr>
+<tr><td>docs-tools search page, launchd agent, Vini helper</td><td>phases 2 and 3</td><td>Not built</td></tr></table>
+
+<h2>2. How it works</h2>
+<ol>
+<li><b>Sync</b> (every 30 minutes, or <code>POST /sync</code>): reads documents from Paperless (read-only), cuts the text into chunks of about 400 words, each with a header (title, person, type, treatment, date), embeds them and saves them. Deleted documents leave the index. If free memory is low it skips and tries later; repeated failures send a Telegram alert.</li>
+<li><b>Search</b>: the question is embedded with the model's search prompt. Two lists are built, by meaning (vectors) and by words (SQLite keyword search), then merged (reciprocal rank fusion). Each hit shows title, person, treatment, date, snippet and a link.</li>
+<li><b>Who sees what</b>: every search carries the asker's email. A document is returned only if Paperless would let that person open it: owner, shared user, or the family group. Private documents stay private, administrators included. An unknown or missing email returns nothing. Vini's voice on the Mac uses <code>scope=family</code> (family-shared records only).</li>
+<li><b>Memory</b>: the model loads on the first search and unloads after 5 idle minutes (about 1 GB while loaded). bfloat16 is used; float16 is refused because it can produce NaN.</li></ol>
+
+<h2>3. Benchmark result (read the caveat)</h2>
+<div class="warn">The real archive is empty, so this used a <b>synthetic</b> set I wrote: 36 invented documents (labs, scans, prescriptions, insurance) and 30 queries. It shows the pipeline works and where meaning search helps. It is <b>not</b> proof for your real reports. Re-run when real reports exist.</div>
+<table><tr><th>Method</th><th>Top-3 hit rate (30 queries)</th></tr>
+<tr><td>Keyword only</td><td>27 / 30 (90%)</td></tr><tr><td>Vector only (biomed model)</td><td>30 / 30 (100%)</td></tr><tr><td>Hybrid (what the service uses)</td><td>30 / 30 (100%)</td></tr></table>
+<p>Keyword missed "diabetes check", "back pain scan" and "child vaccines" (no shared words). Meaning search found them. The comparison with the general EmbeddingGemma was not run (not downloaded). With only 36 documents top-3 is easy, so expect smaller gaps and more misses on a big archive. One hybrid query takes about 35 ms with the model warm; building the index took about 1 s per document on this Mac.</p>
+
+<h2>4. Run and test</h2>
+<p><code>/Volumes/Expansion/apps/8327-docs-search/bin/run.sh</code> starts it (Paperless password comes from the vault, never shown). Tests: <code>cd /Volumes/Expansion/apps/8327-docs-search &amp;&amp; .venv/bin/python -m pytest -q</code> (30 pass, fake embedder). Benchmark: <code>.venv/bin/python bench/run.py</code>.</p>
+
+<h2>5. Next (needs your yes)</h2>
+<ul><li>Phase 2: a search page in docs-tools behind the same sign-in, a launchd agent (you run the install command), dashboard entry.</li><li>Phase 3: read-only helper for Vini and the phone app.</li><li>Upload real reports first, then re-run the benchmark. Keep the biomed model only if it still beats keyword (and the general model, if you want that check).</li></ul>
+<p class="sub">Terms: Google Health AI Developer Foundations terms apply. Personal family use; do not share or commit the weights. Results are search aids, not medical advice.</p>
+</body></html>
