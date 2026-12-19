@@ -14,4 +14,5 @@
    Do not commit or share the weights. Modified copies must be marked as modified (HAI-DEF terms).
 4. Check: `.venv/bin/python -m pytest -q`, then `bin/run.sh` and `curl http://127.0.0.1:8327/health`.
 5. First index: `curl -XPOST http://127.0.0.1:8327/sync?full=true`. Needs Paperless password from the vault (`apps/family-docs`, injected by `bin/run.sh`).
-6. Not yet installed: launchd agent, docs-tools page, Vini helper (phases 2-3).
+6. Optional settings (model path, dtype, port, intervals, permission rules): copy `env.local.example` to `.env.local`. Defaults need no file.
+7. Not yet installed: launchd agent, docs-tools page, Vini helper (phases 2-3).
